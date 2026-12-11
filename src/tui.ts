@@ -14,7 +14,12 @@ import {
 	formatProviderMetricsForState,
 	formatProviderTitle,
 } from "./format.js";
-import { formatAge, truncateTo } from "./layout.js";
+import { formatAge, orderProviders, truncateTo } from "./layout.js";
+import {
+	formatConfigIssues,
+	renderConfigFromV2,
+	runtimeStatesToProviders,
+} from "./runtime-states.js";
 import { createProviderCacheV2 } from "./provider-cache.js";
 import type {
 	ProviderId,
@@ -116,7 +121,7 @@ export function renderUsagePanel(
 	]);
 	if (collapsed || config.enabled === false) return renderPanel([header]);
 
-	const rows = orderedProviders(providers).map((provider) =>
+	const rows = orderProviders(Object.values(providers)).map((provider) =>
 		renderProviderBlock(
 			providerToView(provider),
 			config,
@@ -248,41 +253,10 @@ function buildHeaderRight(
 	return formatAge(newest, now);
 }
 
-function orderedProviders(
-	providers: Record<ProviderId, StandardUsageProvider>,
-): StandardUsageProvider[] {
-	const preferred = ["openai", "zai", "deepseek"];
-	return Object.values(providers).sort((left, right) => {
-		const leftIndex = preferred.indexOf(left.id);
-		const rightIndex = preferred.indexOf(right.id);
-		return (
-			(leftIndex === -1 ? 99 : leftIndex) -
-			(rightIndex === -1 ? 99 : rightIndex)
-		);
-	});
-}
-
 function resolveWidth(config: Required<UsageMonitorConfig>): number {
 	return Number.isFinite(config.width) && config.width > 0
 		? config.width
 		: CONFIG_DEFAULTS.width;
-}
-
-function withPreviousGood(
-	next: Record<ProviderId, StandardUsageProvider>,
-	previous: Record<ProviderId, StandardUsageProvider>,
-): Record<ProviderId, StandardUsageProvider> {
-	return Object.fromEntries(
-		Object.entries(next).map(([id, provider]) => {
-			const previousProvider = previous[id];
-			if (
-				provider.status !== "error" ||
-				previousProvider?.fetchedAt === undefined
-			)
-				return [id, provider];
-			return [id, { ...provider, lastGoodAt: previousProvider.fetchedAt }];
-		}),
-	);
 }
 
 async function readRuntimeConfig(): Promise<RuntimeConfig> {
@@ -314,86 +288,6 @@ function createRuntimeCoordinator(
 	});
 }
 
-function renderConfigFromV2(
-	config: ResolvedUsageConfigV2,
-): Required<UsageMonitorConfig> {
-	return {
-		...CONFIG_DEFAULTS,
-		enabled: config.enabled,
-		default_collapsed: config.ui.panel_initial_state === "collapsed",
-		refresh_ms: config.refresh.interval_ms,
-		request_timeout_ms: config.refresh.timeout_ms,
-		show_openai: config.providers.some((provider) => provider.id === "openai"),
-		show_zai: config.providers.some((provider) => provider.id === "zai"),
-		show_deepseek: config.providers.some(
-			(provider) => provider.id === "deepseek",
-		),
-		default_provider_collapsed:
-			config.ui.provider_initial_state === "collapsed",
-		debug: config.diagnostics.debug,
-		width: config.ui.width,
-		symbols: config.ui.symbols,
-		refresh_keybind:
-			config.keybindings.refresh_all ?? CONFIG_DEFAULTS.refresh_keybind,
-	};
-}
-
-export function runtimeStatesToProviders(
-	states: readonly ProviderRuntimeState[],
-	previous: Record<ProviderId, StandardUsageProvider>,
-): Record<ProviderId, StandardUsageProvider> {
-	return withPreviousGood(
-		Object.fromEntries(
-			states.map((state) => [
-				state.id,
-				runtimeStateToProvider(state, previous[state.id]),
-			]),
-		),
-		previous,
-	);
-}
-
-function runtimeStateToProvider(
-	state: ProviderRuntimeState,
-	previous: StandardUsageProvider | undefined,
-): StandardUsageProvider {
-	if (state.snapshot) return snapshotForRuntimeState(state, previous);
-	const status =
-		state.status === "needs_auth"
-			? "missing-auth"
-			: state.status === "forbidden" || state.status === "unsupported"
-				? state.status
-				: state.status === "loading" || state.status === "refreshing"
-					? "loading"
-					: "error";
-	return {
-		id: state.id,
-		displayName: state.id,
-		status,
-		statusText: state.message,
-		errorMessage: state.message,
-		windows: [],
-		...(previous?.fetchedAt ? { lastGoodAt: previous.fetchedAt } : {}),
-	};
-}
-
-function snapshotForRuntimeState(
-	state: ProviderRuntimeState,
-	previous: StandardUsageProvider | undefined,
-): StandardUsageProvider {
-	const snapshot = state.snapshot;
-	if (!snapshot)
-		return runtimeStateToProvider({ ...state, snapshot: undefined }, previous);
-	if (state.status === "stale")
-		return { ...snapshot, staleAt: state.lastAttemptAt ?? Date.now() };
-	if (state.status === "refreshing")
-		return {
-			...snapshot,
-			...(previous?.fetchedAt ? { lastGoodAt: previous.fetchedAt } : {}),
-		};
-	return snapshot;
-}
-
 function configErrorRuntime(message: string): RuntimeConfig {
 	return {
 		render: { ...CONFIG_DEFAULTS, default_provider_collapsed: false },
@@ -409,10 +303,6 @@ function configErrorRuntime(message: string): RuntimeConfig {
 		},
 		fingerprint: `config-error:${message}`,
 	};
-}
-
-function formatConfigIssues(issues: readonly { path: string; message: string }[]): string {
-	return issues.slice(0, 3).map((issue) => `${issue.path}: ${issue.message}`).join("; ");
 }
 
 type TuiContext = Plugin.Context;

@@ -267,6 +267,7 @@ The endpoint is read-only and currently used by OpenCode Go clients, but it is n
 - Click the main usage header to collapse or expand the full panel.
 - Click provider rows to toggle provider details independently.
 - Use `/usage-refresh` or the configured refresh keybind, default `<leader>q`, to refresh manually.
+- Use `/usage-stats` to refresh all providers and print a usage stats report in the chat. The command is registered server-side, so it works in every OpenCode client, including IDE integrations that drive OpenCode through ACP without the TUI. The report is posted as a synthetic message and echoed back by the agent turn, which keeps it visible in clients that do not render synthetic messages.
 - Runtime refreshes use the account-safe provider cache under `/tmp/opencode-usage-monitor-v2/`.
 - Render errors are caught and displayed inside an error boundary.
 

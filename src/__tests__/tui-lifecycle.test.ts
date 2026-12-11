@@ -14,10 +14,10 @@ import type { ResolvedUsageConfigV2 } from "../config-types.js";
 import { formatProviderMetricsForState } from "../format.js";
 import type { StandardUsageProvider } from "../providers/types.js";
 import type { ProviderRuntimeState, RefreshCoordinator } from "../refresh.js";
+import { runtimeStatesToProviders } from "../runtime-states.js";
 import usageTuiPlugin, {
 	createUsageTuiDefinition,
 	mountUsagePanel,
-	runtimeStatesToProviders,
 } from "../tui.js";
 import { providerToView } from "../views/index.js";
 import { TEST_WIDTH } from "./_helpers.js";
@@ -327,3 +327,4 @@ function runtimeState(snapshot: StandardUsageProvider): ProviderRuntimeState {
 		credentialEpoch: 1,
 	};
 }
+

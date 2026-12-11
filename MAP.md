@@ -8,11 +8,13 @@ The plugin runtime is centered on `src/tui.ts` and `src/refresh*.ts`:
 2. A `createCredentialResolver()` instance resolves only provider-allowlisted credential references.
 3. `createProviderCacheV2()` creates an account-safe cache under `/tmp/opencode-usage-monitor-v2/`.
 4. `createRefreshCoordinator()` owns bootstrap, explicit refreshes, stale timers, cancellation, cache reads/writes, and subscriber snapshots.
-5. `runtimeStatesToProviders()` maps `ProviderRuntimeState[]` into `StandardUsageProvider` rows.
+5. `runtimeStatesToProviders()` (in `src/runtime-states.ts`) maps `ProviderRuntimeState[]` into `StandardUsageProvider` rows.
 6. `providerToView()` converts provider snapshots into display-focused `ProviderUsageView` rows.
 7. TUI rendering formats compact rows with `format.ts`, `layout.ts`, and provider-specific view helpers.
 
 Invalid config stops at step 1 and renders a synthetic `config` provider row. No credential, cache, scheduler, or provider network work starts for invalid config.
+
+The `/usage-refresh` command lives in the TUI keymap layer. `/usage-stats` is registered server-side by `src/server-command.ts` (wired from `src/index.ts`) through `context.command.transform`, so it is available in every client, including IDE sessions that drive OpenCode through ACP without a TUI. Each invocation re-reads the `version: 2` config, refreshes providers on demand through a manual-mode refresh coordinator (the server plugin context cannot read the OpenCode credential store, so env-source credentials resolve first), and delivers the width-independent report from `formatUsageReport()` in `format.ts` into the session via `session.synthetic`. Posting a synthetic always wakes the agent turn, so every delivered message appends `REPLY_INSTRUCTION` (in `server-command.ts`) telling that turn to reply with the payload verbatim — clients that do not render synthetic messages (IDE/ACP) still display the report as the agent reply. Shared V2 runtime mapping (`runtimeStatesToProviders()`, `renderConfigFromV2()`) lives in `src/runtime-states.ts` and is reused by both entries.
 
 ## 2. Configuration contract
 

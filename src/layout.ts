@@ -3,6 +3,20 @@ import type { UsageMetric, UsageTone } from "./views/types.js";
 
 export const PROVIDER_NAME_WIDTH = 14;
 
+const PREFERRED_PROVIDER_IDS = ["openai", "zai", "deepseek"];
+
+/** Sort providers for display: preferred ids first, others keep input order. */
+export function orderProviders<T extends { id: string }>(providers: readonly T[]): T[] {
+  return [...providers].sort((left, right) => {
+    const leftIndex = PREFERRED_PROVIDER_IDS.indexOf(left.id);
+    const rightIndex = PREFERRED_PROVIDER_IDS.indexOf(right.id);
+    return (
+      (leftIndex === -1 ? PREFERRED_PROVIDER_IDS.length : leftIndex) -
+      (rightIndex === -1 ? PREFERRED_PROVIDER_IDS.length : rightIndex)
+    );
+  });
+}
+
 export function sanitizeLine(value: string): string {
   return value.replace(/[\r\n]/g, " ");
 }

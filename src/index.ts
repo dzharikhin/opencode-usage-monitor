@@ -1,6 +1,5 @@
-import { Plugin } from "@opencode/plugin";
+import { createUsageServerDefinition } from "./server-command.js";
 
-export default Plugin.define({
-	id: "usage-monitor",
-	setup() {},
-});
+const plugin = createUsageServerDefinition();
+
+export default plugin;

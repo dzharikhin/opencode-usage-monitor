@@ -4,11 +4,20 @@ import {
 	formatMetricLine,
 	formatProviderTitleLine,
 	metricLabelWidth,
+	orderProviders,
+	padRight,
+	sanitizeLine,
 	toneToSeverity,
 	truncateTo,
 } from "./layout.js";
-import type { UsageMonitorConfig, UsageSeverity } from "./providers/types.js";
+import type {
+	ProviderId,
+	StandardUsageProvider,
+	UsageMonitorConfig,
+	UsageSeverity,
+} from "./providers/types.js";
 import { splitMetricValue } from "./views/common.js";
+import { providerToView } from "./views/index.js";
 import type { ProviderUsageView, UsageMetric } from "./views/types.js";
 
 export type FormattedLine = {
@@ -240,4 +249,79 @@ function providerTitleSeverity(view: ProviderUsageView): UsageSeverity {
 	if (view.status === "missing-auth") return "muted";
 	if (view.status === "stale" || view.stale === true) return "muted";
 	return "warning";
+}
+
+const REPORT_METRIC_INDENT = "  ";
+const REPORT_LAST_OK_LABEL = "last ok";
+
+/**
+ * Format a width-independent usage stats report for non-sidebar surfaces such
+ * as dialogs. Mirrors the sidebar base state: provider status, window metrics,
+ * and compact summary metrics.
+ */
+export function formatUsageReport(
+	providers: Record<ProviderId, StandardUsageProvider>,
+	config: Required<UsageMonitorConfig>,
+	nowMs: number = Date.now(),
+): string {
+	const ordered = orderProviders(Object.values(providers));
+	if (ordered.length === 0) return "No usage data available.";
+	const blocks = ordered.map((provider) =>
+		formatUsageReportProvider(provider, config, nowMs),
+	);
+	return [
+		`Usage stats · ${ordered.length === 1 ? "1 provider" : `${ordered.length} providers`}`,
+		...blocks,
+	].join("\n\n");
+}
+
+function formatUsageReportProvider(
+	provider: StandardUsageProvider,
+	config: Required<UsageMonitorConfig>,
+	nowMs: number,
+): string {
+	const view = providerToView(provider);
+	const metrics = reportMetrics(view, config);
+	const lastOkAge =
+		view.fetchedAt === undefined
+			? undefined
+			: formatAge(view.fetchedAt, nowMs);
+	const includeLastOk = lastOkAge !== undefined && lastOkAge !== "now";
+	const labelWidth = metricLabelWidth(
+		includeLastOk
+			? [...metrics, { label: REPORT_LAST_OK_LABEL }]
+			: metrics,
+	);
+	const lines = [
+		`${sanitizeLine(view.title)} (${view.status})`,
+		...metrics.map((metric) => formatReportMetricLine(metric, labelWidth)),
+	];
+	if (includeLastOk && lastOkAge !== undefined) {
+		lines.push(
+			`${REPORT_METRIC_INDENT}${padRight(REPORT_LAST_OK_LABEL, labelWidth)}  ${lastOkAge}`,
+		);
+	}
+	return lines.join("\n");
+}
+
+function formatReportMetricLine(
+	metric: UsageMetric,
+	labelWidth: number,
+): string {
+	return `${REPORT_METRIC_INDENT}${padRight(metric.label, labelWidth)}  ${sanitizeLine(metric.value)}`;
+}
+
+function reportMetrics(
+	view: ProviderUsageView,
+	config: Required<UsageMonitorConfig>,
+): UsageMetric[] {
+	const windowMetrics = view.metrics.filter((metric) =>
+		metric.key.startsWith("window-"),
+	);
+	const summaryMetrics = view.metrics.filter(
+		(metric) =>
+			!metric.key.startsWith("window-") &&
+			shouldShowBaseSummaryMetric(metric, config),
+	);
+	return [...windowMetrics, ...summaryMetrics];
 }

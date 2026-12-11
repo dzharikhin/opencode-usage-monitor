@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added the `/usage-stats` command, registered server-side so every client (TUI, IDE/ACP, SDK) can invoke it. It refreshes all configured providers on demand and posts the usage stats report into the session as a synthetic message. The message instructs the woken agent turn to reply with the report verbatim, so the output stays visible in clients that do not render synthetic messages (including IDE/ACP integrations).
+
 ### Fixed
 
 - Corrected OpenCode v2 plugin configuration paths and schema references in the English and Russian installation guides.

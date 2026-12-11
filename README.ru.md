@@ -268,6 +268,7 @@ Endpoint read-only и используется клиентами OpenCode Go, �
 - Нажмите на основной usage header, чтобы свернуть или раскрыть весь panel.
 - Нажмите на строки providers, чтобы независимо переключать provider details.
 - Используйте `/usage-refresh` или настроенный refresh keybind, по умолчанию `<leader>q`, для ручного refresh.
+- Используйте `/usage-stats`, чтобы обновить данные всех providers и вывести отчёт usage stats в чат. Команда регистрируется на server, поэтому доступна в любом клиенте OpenCode, включая IDE-интеграции через ACP без TUI. Отчёт публикуется как synthetic-сообщение и дублируется ответом agent-хода, поэтому остаётся видимым в клиентах, которые не отображают synthetic-сообщения.
 - Runtime refreshes используют account-safe provider cache в `/tmp/opencode-usage-monitor-v2/`.
 - Render errors перехватываются и отображаются внутри error boundary.
 
